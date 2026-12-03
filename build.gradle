@@ -7,7 +7,7 @@ plugins {
 def ENV = System.getenv()
 
 group = 'me.modmuss50'
-version = "0.5.0"
+version = "0.6.0"
 
 repositories {
     mavenCentral()
