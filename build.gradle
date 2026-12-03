@@ -15,19 +15,13 @@ repositories {
 
 tasks.withType(JavaCompile).configureEach {
     it.options.encoding = "UTF-8"
-    it.options.release = 8
+    it.options.release = 25
 }
 
 dependencies {
-    implementation 'org.apache.httpcomponents:httpclient:4.5.13'
-    implementation 'org.apache.httpcomponents:httpmime:4.5.13'
-    implementation 'commons-io:commons-io:2.11.0'
-    implementation 'org.apache.commons:commons-lang3:3.12.0'
-
-    testImplementation 'io.javalin:javalin:3.13.7'
-    testImplementation('org.spockframework:spock-core:2.1-groovy-3.0') {
-        exclude module: 'groovy-all'
-    }
+    testImplementation 'io.javalin:javalin:7.3.0'
+    testImplementation 'org.spockframework:spock-core:2.5-groovy-4.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 gradlePlugin {
@@ -44,25 +38,15 @@ test {
 }
 
 publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            groupId project.group
-            artifactId project.name
-            version project.version
-
-            from components.java
-        }
-    }
-
     repositories {
         mavenLocal()
 
         if (ENV.MAVEN_URL) {
             repositories.maven {
-                url ENV.MAVEN_URL
+                url = ENV.MAVEN_URL
                 credentials {
-                    username ENV.MAVEN_USERNAME
-                    password ENV.MAVEN_PASSWORD
+                    username = ENV.MAVEN_USERNAME
+                    password = ENV.MAVEN_PASSWORD
                 }
             }
         }

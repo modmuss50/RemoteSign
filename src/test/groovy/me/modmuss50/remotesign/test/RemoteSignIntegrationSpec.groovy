@@ -1,23 +1,23 @@
 package me.modmuss50.remotesign.test
 
 import io.javalin.Javalin
-import spock.lang.Shared
-import spock.lang.Specification
+import io.javalin.http.Handler
 import org.gradle.testkit.runner.GradleRunner
+import spock.lang.Specification
+import spock.lang.TempDir
+
+import java.util.concurrent.atomic.AtomicInteger
 
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS
 
 class RemoteSignIntegrationSpec extends Specification {
+    @TempDir
     File testProjectDir
     File buildFile
 
-    @Shared
     private Javalin javalin
 
     def setup() {
-        javalin = Javalin.create().start(7523)
-
-        testProjectDir = File.createTempDir()
         buildFile = new File(testProjectDir, "build.gradle")
         buildFile << """
             plugins {
@@ -26,9 +26,16 @@ class RemoteSignIntegrationSpec extends Specification {
                 id 'maven-publish'
             }
         """
+    }
+
+    private void startSigningServer(Handler handler) {
+        javalin = Javalin.create { config ->
+            config.routes.post("/sign", handler)
+        }.start("127.0.0.1", 0)
+
         buildFile << """
             remoteSign {
-                requestUrl = "http://localhost:7523/sign"
+                requestUrl = "http://127.0.0.1:${javalin.port()}/sign"
                 pgpAuthKey = "pgp"
                 jarAuthKey = "jar"
             }
@@ -36,30 +43,36 @@ class RemoteSignIntegrationSpec extends Specification {
     }
 
     def cleanup() {
-        javalin.stop()
+        javalin?.stop()
     }
 
     def signJar() {
         buildFile << """
+            jar {
+                archiveFileName = "signing test.jar"
+            }
             remoteSign {
                 sign jar
             }
         """
 
-        def requested = false
-		int requests = 0;
         given:
-            javalin.post("/sign") {
-				requests++
-				if (requests == 1) {
-					// Fail on the first request, it should retry
-					it.status(500)
-					return
-				}
+        def requests = new AtomicInteger()
+        def inputJar = new File(testProjectDir, "build/libs/signing test.jar")
+        startSigningServer {
+            assert it.formParam("op") == "JARSIGN"
+            assert it.formParam("key") == "jar"
+            def upload = it.uploadedFile("file")
+            assert upload.filename() == inputJar.name
+            byte[] uploadedBytes = upload.content().withCloseable { stream -> stream.readAllBytes() }
+            assert Arrays.equals(uploadedBytes, inputJar.bytes)
 
-				requested = true
+            if (requests.incrementAndGet() == 1) {
+                it.status(500)
+            } else {
                 it.result("Success")
             }
+        }
         when:
             def result = GradleRunner.create()
                 .withProjectDir(testProjectDir)
@@ -69,8 +82,8 @@ class RemoteSignIntegrationSpec extends Specification {
         then:
             result.task(":build").outcome == SUCCESS
             result.task(":signJar").outcome == SUCCESS
-            requested
-			requests == 2
+            requests.get() == 2
+            new File(testProjectDir, "build/remotesign/signJar/signing test.jar").text == "Success"
     }
 
     def signPublication() {
@@ -99,10 +112,11 @@ class RemoteSignIntegrationSpec extends Specification {
             }
         """
 
-        def requested = false;
         given:
-        javalin.post("/sign") {
-            requested = true
+        startSigningServer {
+            assert it.formParam("op") == "PGPSIGN"
+            assert it.formParam("key") == "pgp"
+            assert it.uploadedFile("file").size() > 0
             it.result("Success")
         }
         when:
@@ -113,6 +127,6 @@ class RemoteSignIntegrationSpec extends Specification {
                 .build()
         then:
         result.task(":publish").outcome == SUCCESS
-        requested
+        new File(testProjectDir, "build/repo/org/gradle/sample/library/1.1/library-1.1.jar.asc").text == "Success"
     }
 }

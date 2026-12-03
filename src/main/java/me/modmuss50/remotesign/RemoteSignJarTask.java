@@ -1,13 +1,15 @@
 package me.modmuss50.remotesign;
 
 import org.gradle.api.DefaultTask;
-import org.gradle.api.Transformer;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.OutputFile;
+import org.gradle.api.tasks.PathSensitive;
+import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.TaskAction;
+import org.gradle.work.DisableCachingByDefault;
 import org.gradle.workers.WorkAction;
 import org.gradle.workers.WorkParameters;
 import org.gradle.workers.WorkQueue;
@@ -20,10 +22,11 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
-import java.util.concurrent.Callable;
 
+@DisableCachingByDefault(because = "The remote signing service can produce different signatures for the same input")
 public abstract class RemoteSignJarTask extends DefaultTask {
 	@InputFile
+	@PathSensitive(PathSensitivity.ABSOLUTE)
 	abstract RegularFileProperty getInput();
 
 	@Input

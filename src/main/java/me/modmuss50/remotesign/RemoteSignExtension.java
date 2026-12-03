@@ -1,7 +1,5 @@
 package me.modmuss50.remotesign;
 
-import org.apache.commons.lang3.StringUtils;
-import org.apache.http.impl.client.HttpClients;
 import org.codehaus.groovy.runtime.StringGroovyMethods;
 import org.gradle.api.Project;
 import org.gradle.api.provider.Property;
@@ -35,7 +33,7 @@ public abstract class RemoteSignExtension {
 
 		getUseDummyForTesting().convention(false).finalizeValueOnRead();
 
-		tempDir = new File(project.getBuildDir(), "remotesign");
+		tempDir = project.getLayout().getBuildDirectory().dir("remotesign").get().getAsFile();
 	}
 
 	public void sign(Publication... publications) {
@@ -46,7 +44,7 @@ public abstract class RemoteSignExtension {
 
 	public void sign(AbstractArchiveTask... tasks) {
 		for (AbstractArchiveTask task : tasks) {
-			String name = "sign" + StringUtils.capitalize(task.getName());
+			String name = "sign" + capitalize(task.getName());
 			project.getTasks().register(name, RemoteSignJarTask.class, remoteSignJarTask -> {
 				remoteSignJarTask.getInput().set(task.getArchiveFile());
 				remoteSignJarTask.getOutput().set(getOutputFile(name, task.getArchiveFile().get().getAsFile()));
@@ -58,12 +56,21 @@ public abstract class RemoteSignExtension {
 	}
 
 	public TaskProvider<RemoteSignJarTask> sign(File inputFile, File outputFile, String name) {
-		return project.getTasks().register("sign" + StringUtils.capitalize(name), RemoteSignJarTask.class, remoteSignJarTask -> {
+		return project.getTasks().register("sign" + capitalize(name), RemoteSignJarTask.class, remoteSignJarTask -> {
 			remoteSignJarTask.getInput().set(inputFile);
 			remoteSignJarTask.getOutput().set(outputFile);
 			remoteSignJarTask.getSignatureMethod().set(SignatureMethod.JARSIGN);
 			remoteSignJarTask.setGroup("sign");
 		});
+	}
+
+	private static String capitalize(String name) {
+		if (name == null || name.isEmpty()) {
+			return name;
+		}
+
+		int first = name.codePointAt(0);
+		return Character.toString(Character.toTitleCase(first)) + name.substring(Character.charCount(first));
 	}
 
 	private <T extends PublicationArtifact> void signArtifact(PublicationInternal<T> publication) {

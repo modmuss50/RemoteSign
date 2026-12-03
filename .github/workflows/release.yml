@@ -3,13 +3,21 @@ on: [workflow_dispatch] # Manual trigger
 jobs:
   build:
     runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/openjdk/jdk:21-ubuntu
-      options: --user root
     steps:
-      - uses: actions/checkout@v4
-      - uses: gradle/wrapper-validation-action@v2
-      - run: chmod +x ./gradlew
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: microsoft
+          java-version: '25'
+      - uses: gradle/actions/wrapper-validation@v6.4.1
+      - name: Install Maven SFTP host key
+        env:
+          MAVEN_SFTP_HOST_KEY: ${{ secrets.MAVEN_SFTP_HOST_KEY }}
+        run: |
+          : "${MAVEN_SFTP_HOST_KEY:?Set the MAVEN_SFTP_HOST_KEY Actions secret}"
+          install -d -m 700 "$HOME/.ssh"
+          umask 077
+          printf '%s\n' "$MAVEN_SFTP_HOST_KEY" >> "$HOME/.ssh/known_hosts"
       - run: ./gradlew build publish --stacktrace
         env:
           MAVEN_URL: ${{ secrets.MAVEN_URL }}
