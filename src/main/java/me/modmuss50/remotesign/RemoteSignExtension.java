@@ -18,6 +18,7 @@ public abstract class RemoteSignExtension {
 	abstract Property<String> getRequestUrl();
 	abstract Property<String> getPgpAuthKey();
 	abstract Property<String> getJarAuthKey();
+	public abstract Property<Boolean> getUseGitHubOidc();
 
 	// Enable to test locally without actually signing.
 	abstract Property<Boolean> getUseDummyForTesting();
@@ -32,6 +33,7 @@ public abstract class RemoteSignExtension {
 		getJarAuthKey().finalizeValueOnRead();
 
 		getUseDummyForTesting().convention(false).finalizeValueOnRead();
+		getUseGitHubOidc().convention(true).finalizeValueOnRead();
 
 		tempDir = project.getLayout().getBuildDirectory().dir("remotesign").get().getAsFile();
 	}
@@ -110,7 +112,8 @@ public abstract class RemoteSignExtension {
 
 		return new RemoteSignatureProvider(
 				method, getRequestUrl().get(),
-				method == SignatureMethod.PGPSIGN ? getPgpAuthKey().get() : getJarAuthKey().get()
+				method == SignatureMethod.PGPSIGN ? getPgpAuthKey().get() : getJarAuthKey().get(),
+				getUseGitHubOidc().get()
 		);
 	}
 

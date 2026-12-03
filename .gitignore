@@ -8,6 +8,7 @@
 
 # Files
 !/.gitignore
+!/README.md
 !/build.gradle
 !/gradle.properties
 !/gradlew

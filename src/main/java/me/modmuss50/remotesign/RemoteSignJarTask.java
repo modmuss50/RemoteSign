@@ -3,6 +3,7 @@ package me.modmuss50.remotesign;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
+import org.gradle.api.services.ServiceReference;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.OutputFile;
@@ -35,6 +36,9 @@ public abstract class RemoteSignJarTask extends DefaultTask {
 	@Input
 	protected abstract Property<SignatureProvider> getSignatureProvider();
 
+	@ServiceReference(GitHubOidcTokenService.NAME)
+	protected abstract Property<GitHubOidcTokenService> getOidcTokenService();
+
 	@OutputFile
 	abstract RegularFileProperty getOutput();
 
@@ -59,6 +63,7 @@ public abstract class RemoteSignJarTask extends DefaultTask {
 			parameters.getInputFile().set(getInput());
 			parameters.getOutputFile().set(getOutput());
 			parameters.getSignatureProvider().set(getSignatureProvider().get());
+			parameters.getOidcTokenService().set(getOidcTokenService());
 		});
 	}
 
@@ -67,6 +72,7 @@ public abstract class RemoteSignJarTask extends DefaultTask {
 		RegularFileProperty getOutputFile();
 
 		Property<SignatureProvider> getSignatureProvider();
+		Property<GitHubOidcTokenService> getOidcTokenService();
 	}
 
 	public abstract static class SignWorkAction implements WorkAction<SignWorkParameters> {
@@ -80,9 +86,14 @@ public abstract class RemoteSignJarTask extends DefaultTask {
 			}
 
 			try (OutputStream outputStream = Files.newOutputStream(output.toPath())) {
-				getParameters().getSignatureProvider().get().sign(input, outputStream);
+				SignatureProvider provider = getParameters().getSignatureProvider().get();
+				if (provider instanceof RemoteSignatureProvider remoteProvider) {
+					remoteProvider.sign(input, outputStream, getParameters().getOidcTokenService().get());
+				} else {
+					provider.sign(input, outputStream);
+				}
 			} catch (IOException e) {
-				throw new RuntimeException("Failed to sign jar", e);
+				throw new UncheckedIOException("Failed to sign jar: " + e.getMessage(), e);
 			}
 		}
 	}
